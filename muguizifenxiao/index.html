@@ -495,13 +495,13 @@ details > summary { font-weight: 675; color: #285746; font-size: .9rem; }
       <div class="section-heading"><h2 id="rules-title">试算口径与来源</h2></div>
       <p>华法琳转授的特质与启动位自带的特质分别计算上限。基础上限乘以（1 + 凛御银灰百分比 + Mon3tr 百分比），取整后再加薇薇安娜和坚雷的固定上限。</p>
       <p>普通与精锐华法琳同场时，+1 与 +2 各结算一笔，分别触发阿米娅。每笔有效叠层都计入阿米娅，包括用掉固定追加额度的那一笔。空弦的加层在战斗后的休整入账。</p>
-      <p>回放校准默认向上取整。百分比上限发生进位时，末笔按剩余额度结算，也会触发阿米娅。单看固定 7 层额度，精锐华法琳仍结算 3 笔共 6 层，普通华法琳结算 7 笔共 7 层。</p>
+      <p>回放校准默认向上取整。霍尔海雅的自带叠层可用末笔补满上限，例如 15 层可分四次叠 4、4、4、3 层。百分比上限发生进位时，末笔也可按剩余额度结算。有效的末笔会触发阿米娅。单看固定 7 层额度，精锐华法琳结算 3 笔共 6 层，普通华法琳结算 7 笔共 7 层。</p>
       <p>同名干员在盟约激活人数中只算一名。同名同品质的特质可按两种口径对照试算。开技次数按当前启动位输入。</p>
       <details id="model-details">
         <summary>上限、末笔与休整设置</summary>
         <div class="model-fields">
           <label class="field" for="cap-rounding"><span>上限取整</span><select id="cap-rounding"><option value="ceil" selected>向上取整</option><option value="floor">向下取整</option><option value="round">四舍五入</option></select></label>
-          <label class="field" for="last-proc"><span>战斗末笔</span><select id="last-proc"><option value="rounded">百分比进位时结算</option><option value="whole">只计整笔</option></select></label>
+          <label class="field" for="last-proc"><span>战斗末笔</span><select id="last-proc"><option value="rounded">按实战规则结算</option><option value="whole">只计整笔</option></select></label>
           <label class="field" for="rest-mode"><span>空弦与身前同盟约</span><select id="rest-mode"><option value="both">各结算一份</option><option value="once">同一盟约合计一份</option></select></label>
         </div>
       </details>
@@ -533,7 +533,7 @@ const OPERATORS = {
   },
   heyak: {
     name: "霍尔海雅", rank: "Ⅳ阶", pacts: ["奥术", "精准"], defaultPact: "精准",
-    battle: { rate: 4, baseCap: 8 },
+    battle: { rate: 4, baseCap: 8, allowPartialCast: true },
     rule: "每次开技为自身已激活的盟约 +4／+8，战斗基础上限 8／16。",
   },
   meteor: {
@@ -663,13 +663,12 @@ function countMembers(config, pact, tags, roster) {
   return names.size + (config.extra[pact] ?? 0);
 }
 
-function battleTrait(config, buffs, title, rate, baseCap, casts) {
+function battleTrait(config, buffs, title, rate, baseCap, casts, allowPartialCast = false) {
   const scaledBase = baseCap * (100 + buffs.silverash + buffs.mon3tr) / 100;
   const adjustedBase = Math[config.rounding](scaledBase);
   const cap = adjustedBase + buffs.viviana + buffs.coach;
-  // The replay supports a shortened last grant after percentage rounding up.
-  // Flat capacity on its own follows the earlier whole-grant observation.
-  const allowLastProc = config.lastProc === "rounded" && adjustedBase > scaledBase;
+  // Ho'olheyak can fill the remaining cap. The Warfarin replay also supports a partial grant after rounding up.
+  const allowLastProc = config.lastProc === "rounded" && (allowPartialCast || adjustedBase > scaledBase);
   const wholeCasts = Math.floor(cap / rate);
   const lastGain = allowLastProc ? cap % rate : 0;
   const usableCap = wholeCasts * rate + lastGain;
@@ -730,7 +729,7 @@ function calculateRound(config, pact, round, roster, placement) {
     if (ownTrait && !excludedFromOwnTrait) {
       const level = config.levels[config.role];
       const title = `${OPERATORS[config.role].name} · 自带叠层`;
-      entries.push(battleTrait(config, buffs, title, ownTrait.rate * level, ownTrait.baseCap * level, casts));
+      entries.push(battleTrait(config, buffs, title, ownTrait.rate * level, ownTrait.baseCap * level, casts, ownTrait.allowPartialCast));
     }
   }
   const amiRate = levelsOf("amiya");
